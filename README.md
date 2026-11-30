@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐴 Reins
+# [🐴] Reins
 
 **A tiny harness that turns small local models into desktop assistants.**
 
@@ -19,11 +19,11 @@ Run several windows at once and they take turns with the mouse instead of fighti
 ┌─ Reins 1 · helper (qwen3:1.7b) ───────────────────────────────────────────┐
 │ you: open the calculator and look up the weather in new brunswick         │
 │                                                                           │
-│ ⚙: open_app(calculator) → opened calculator                               │
-│ ⚙: web_search(weather new brunswick) → searched the web for weather ...   │
+│ ⚙: open_app(calculator) → opened calculator                              │
+│ ⚙: web_search(weather new brunswick) → searched the web for weather ...  │
 │ helper: Opened calculator. Searched the web for weather new brunswick.    │
 │                                                                           │
-└────────────────────── 1.4s · first token 0.9s · ~41 tok/s · 1 other window ┘
+└───────────────────── 1.4s · first token 0.9s · ~41 tok/s · 1 other window ┘
 › _
 ```
 
