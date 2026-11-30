@@ -8,7 +8,7 @@ Chat with Qwen3 0.6B–4B in your terminal. Ask it to open programs, open websit
 Run several windows at once and they take turns with the mouse instead of fighting over it.
 
 <!-- Replace YOUR-USERNAME after you push the repo -->
-[![CI](https://github.com/YOUR-USERNAME/reins/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-USERNAME/reins/actions/workflows/ci.yml)
+[![CI](https://github.com/NoahOrejuela/reins/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-USERNAME/reins/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
