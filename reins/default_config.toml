@@ -1,0 +1,65 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Reins config
+#  Each [agents.<name>] table is one agent; the table key is its name.
+#  [defaults] applies to every agent, and anything set on an agent wins.
+#  Unknown keys (top_p, top_k, max_tokens, seed, ...) go straight to the model
+#  server, so new sampling options never need a code change.
+#  Full reference: docs/configuration.md
+# ─────────────────────────────────────────────────────────────────────────────
+
+[reins]
+plugins = []          # e.g. ["plugins/desktop.py"]; paths are relative to this file
+# color = "green"     # this window's color; default = first color no other window uses
+
+# Speed (see docs/performance.md)
+warm_up      = true   # load the model in the background when Reins starts
+quick_finish = true   # after simple actions (open/search), skip the model's "Done!" reply
+max_turns    = 20     # past this, the oldest half of the history is dropped
+shortcuts    = false  # true = "open calculator" runs instantly, without the model
+show_timing  = true   # show "1.8s · first token 0.9s · ~40 tok/s" after each reply
+
+[defaults]
+endpoint    = "http://localhost:11434/v1"   # Ollama. llama.cpp: http://localhost:8080/v1 (run it with --jinja)
+temperature = 0.6
+top_p       = 0.8
+max_tokens  = 512
+system      = """You are {name}, a desktop assistant. You can open programs, open websites, and search the web with your tools.
+When the user asks you to open, launch, start, visit, go to, or search for something, call the right tool instead of explaining how.
+Otherwise, chat in short, friendly replies."""
+
+[tools]
+search_url      = "https://duckduckgo.com/?q={}"
+confirm         = false   # true = ask y/N before every tool call
+max_tool_rounds = 4       # stop a small model that keeps calling tools
+input_timeout   = 120     # seconds to wait while another Reins window uses the mouse
+
+# Programs open_app may launch: name = command.
+# The model can only pick from these names, so it can't run anything else.
+[apps]
+# @apps
+
+[agents.helper]
+model = "qwen3:1.7b"      # best all-round pick for small hardware
+think = false             # Qwen3: false appends /no_think (faster, no <think> output)
+
+[agents.mini]
+model = "qwen3:0.6b"      # fastest; tool calls are less reliable at this size
+think = false
+
+[agents.plus]
+model = "qwen3:4b"        # the next Qwen3 size up (there is no Qwen3 3B; qwen2.5:3b also works)
+think = false
+
+# A chat-only agent with no tools:
+# [agents.chat]
+# model  = "qwen3:1.7b"
+# tools  = []
+# system = "You are Chat, a friendly conversation partner."
+
+# A vision agent that can see the screen and use the mouse (experimental).
+# Needs: pip install "reins[desktop]" and plugins = ["plugins/desktop.py"] above.
+# [agents.pilot]
+# model  = "qwen3-vl:2b-instruct"
+# vision = true
+# tools  = ["look", "click", "type_text", "press_key", "scroll", "open_app", "open_url"]
+# system = "You are Pilot. Call look to see the screen, then click and type to finish the task. Look again to check your work."

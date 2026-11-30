@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reins"
+dynamic = ["version"]
+description = "A tiny desktop-assistant harness for small local models like Qwen3 0.6B-4B."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []          # the core is standard-library only, and should stay that way
+keywords = ["llm", "agent", "qwen", "ollama", "llama.cpp", "assistant", "local-ai"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+desktop = ["pyautogui>=0.9.54", "pillow>=10"]   # for plugins/desktop.py (mouse + screenshots)
+dev = ["ruff>=0.6"]
+
+[project.scripts]
+reins = "reins.app:main"
+
+[tool.setuptools]
+packages = ["reins"]
+
+[tool.setuptools.package-data]
+reins = ["default_config.toml"]
+
+[tool.setuptools.dynamic]
+version = { attr = "reins.__version__" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E731"]   # small lambdas are fine

@@ -1,0 +1,165 @@
+"""Tools the model can call, and the three built-in ones.
+
+Adding a tool is one decorated function. Its docstring becomes the description
+the model reads, and its type hints become the parameter schema:
+
+    @tool
+    def greet(name: Annotated[str, "who to greet"], loud: bool = False):
+        '''Say hello to someone.'''
+        return f"HELLO {name}!" if loud else f"hello {name}"
+
+Put your own tools in a plugin file (see docs/plugins.md) instead of here, so
+upgrading Reins never overwrites them.
+"""
+import inspect
+import os
+import shlex
+import subprocess
+import urllib.parse
+import webbrowser
+from dataclasses import dataclass, field
+from typing import Annotated, get_type_hints
+
+# CUSTOMIZE: defaults for new settings go here. The config's [reins] and
+# [tools] tables are layered on top of these every time it is (re)loaded.
+DEFAULT_SETTINGS = {
+    "plugins": [],                                # plugin files or modules to import
+    "color": None,                                # this window's color; None = pick a free one
+    "apps": {},                                   # name -> command that open_app may run
+    "search_url": "https://duckduckgo.com/?q={}",
+    "confirm": False,                             # ask y/N before every tool call
+    "max_tool_rounds": 4,                         # stops a small model looping on tools
+    "input_timeout": 120,                         # seconds to wait for another window's mouse turn
+    # speed (see docs/performance.md)
+    "warm_up": True,                              # load the model in the background at startup
+    "quick_finish": True,                         # after simple actions, skip the model's "Done!" reply
+    "max_turns": 20,                              # past this, drop the oldest half of the history
+    "shortcuts": False,                           # "open calculator" runs instantly, no model (exact phrases)
+    "show_timing": True,                          # "1.8s · first token 0.9s · ~40 tok/s" in the status bar
+}
+SETTINGS = dict(DEFAULT_SETTINGS)
+
+TOOLS = {}
+QUICK = set()     # tools whose result is a complete answer (see quick_finish)
+
+
+@dataclass
+class ToolResult:
+    """Return this instead of a string when a tool produces images (e.g. a screenshot)."""
+    text: str
+    images: list = field(default_factory=list)    # PNG bytes; shown to agents with vision = true
+
+
+def tool(fn=None, *, quick=False):
+    """Register a function as a tool the model can call.
+
+    quick=True marks a fire-and-forget action (launch something, open a page).
+    When every tool in a round is quick and succeeds, Reins shows the result
+    itself instead of asking the model to write "Done!" (quick_finish).
+    Don't mark tools whose result the model needs to read, like a screenshot.
+
+        @tool                 # normal tool
+        @tool(quick=True)     # fire-and-forget action
+    """
+    def register(f):
+        TOOLS[f.__name__] = f
+        (QUICK.add if quick else QUICK.discard)(f.__name__)
+        return f
+    return register(fn) if fn else register
+
+
+# ── schema building ─────────────────────────────────────────────────────────
+JSON_TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
+
+
+def schema(fn):
+    """Build the OpenAI tool schema from a function's signature and docstring.
+
+    Annotated[type, "description", extra_fn] -> extra_fn() returns schema extras
+    computed at call time, e.g. {"enum": [...]} from the config.
+    """
+    sig = inspect.signature(fn)
+    props, required = {}, []
+    for name, hint in get_type_hints(fn, include_extras=True).items():
+        if name == "return":
+            continue
+        base = getattr(hint, "__origin__", hint) if hasattr(hint, "__metadata__") else hint
+        prop = {"type": JSON_TYPES.get(base, "string")}
+        for meta in getattr(hint, "__metadata__", ()):
+            if isinstance(meta, str):
+                prop["description"] = meta
+            elif callable(meta):
+                prop.update(meta())
+        props[name] = prop
+        if sig.parameters[name].default is inspect.Parameter.empty:
+            required.append(name)
+    return {"type": "function", "function": {
+        "name": fn.__name__, "description": inspect.getdoc(fn),
+        "parameters": {"type": "object", "properties": props, "required": required}}}
+
+
+def _coerce(fn, args):
+    """Small models often send "12" for 12 or "true" for True. Fix what we can."""
+    hints = get_type_hints(fn)
+    out = {}
+    for key, value in args.items():
+        kind = hints.get(key)
+        try:
+            if kind is bool and isinstance(value, str):
+                value = value.strip().lower() in ("1", "true", "yes", "on")
+            elif kind in (int, float) and not isinstance(value, bool):
+                value = kind(float(value)) if kind is int else float(value)
+        except (TypeError, ValueError):
+            pass
+        out[key] = value
+    return out
+
+
+def run_tool(name, args):
+    """Run a tool and always return a ToolResult. Errors go back to the model as text."""
+    if name not in TOOLS:
+        return ToolResult(f"error: no tool named {name}")
+    fn = TOOLS[name]
+    try:
+        allowed = inspect.signature(fn).parameters
+        result = fn(**_coerce(fn, {k: v for k, v in args.items() if k in allowed}))
+    except Exception as e:
+        return ToolResult(f"error: {e}")
+    return result if isinstance(result, ToolResult) else ToolResult(str(result))
+
+
+# ── built-in tools ──────────────────────────────────────────────────────────
+def app_names():
+    """The model may only pick program names listed under [apps] in the config."""
+    return {"enum": sorted(SETTINGS["apps"])}
+
+
+@tool(quick=True)
+def open_app(name: Annotated[str, "the program to open", app_names]):
+    """Open a program on the user's computer."""
+    cmd = SETTINGS["apps"].get(name.strip().lower())
+    if not cmd:
+        return f"error: unknown program '{name}'. Available: {', '.join(SETTINGS['apps']) or 'none'}"
+    quiet = subprocess.DEVNULL
+    subprocess.Popen(shlex.split(cmd, posix=os.name != "nt"), stdin=quiet, stdout=quiet,
+                     stderr=quiet, start_new_session=True)
+    return f"opened {name}"
+
+
+@tool(quick=True)
+def open_url(url: Annotated[str, "the web address, e.g. https://example.com"]):
+    """Open a website in the user's web browser."""
+    url = url.strip()
+    if "://" not in url:
+        url = "https://" + url
+    if urllib.parse.urlparse(url).scheme not in ("http", "https"):
+        return "error: only http and https addresses are allowed"
+    webbrowser.open(url)
+    return f"opened {url}"
+
+
+@tool(quick=True)
+def web_search(query: Annotated[str, "what to search for"]):
+    """Search the web in the user's web browser."""
+    webbrowser.open(SETTINGS["search_url"].format(urllib.parse.quote_plus(query)))
+    return f"searched the web for {query}"
