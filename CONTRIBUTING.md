@@ -18,6 +18,8 @@ pip install -e ".[dev]"    # Requirements: see README.md
 
 python -m unittest discover -s tests -v   # no model server needed
 ruff check .
+
+python -m evals.fallback_eval --model qwen3:0.6b --runs 3   # optional: needs a model server, see docs/evals.md
 ```
 
 The tests use a fake model server and a throwaway `REINS_HOME`, so they never touch your real state folder. CI runs them on Linux, macOS and Windows with Python 3.11 and 3.13.

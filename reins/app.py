@@ -6,7 +6,7 @@ import sys
 import threading
 import time
 
-from . import __version__, shortcuts
+from . import __version__, fallback, shortcuts
 from .agent import clean, strip_think
 from .backend import stream_chat, text_calls, warm_up
 from .commands import COMMANDS
@@ -175,7 +175,7 @@ class App:
         self.transcript.append(("you", text, "1"))
         self.instance.update(agent=agent.name, status="thinking")
         try:
-            finished = False
+            finished, tried_open = False, False
             for _ in range(SETTINGS["max_tool_rounds"] + 1):
                 reply, calls = self.stream_reply(agent)
                 msg = {"role": "assistant", "content": strip_think(reply)}
@@ -193,6 +193,7 @@ class App:
                     agent.history.append(message)
                     images += imgs
                     outcomes.append((c["name"] in QUICK and ok, result_text))
+                    tried_open = tried_open or c["name"] == "open_app"
                 if images:
                     self.attach_images(agent, images)
                 if SETTINGS["quick_finish"] and all(quick for quick, _ in outcomes):
@@ -205,6 +206,8 @@ class App:
                     break
                 self.instance.update(status="thinking")
                 self.draw()
+            if finished and not tried_open:   # if it tried, open_app's own fallback already ran
+                self.rescue(agent, text)
             if not finished:
                 self.status = "stopped: too many tool calls in a row"
             elif SETTINGS["show_timing"]:
@@ -220,6 +223,21 @@ class App:
         finally:
             INPUT.release()                     # the mouse is free for other windows again
             self.instance.update(status="idle")
+
+    def rescue(self, agent, text):
+        """The user plainly asked to open a listed program and the model never called
+        open_app (it chatted, or picked another tool). Call it for the model, through
+        run_call so confirm, the transcript and the activity log still apply."""
+        if not SETTINGS["rescue"] or "open_app" not in self.tool_names(agent):
+            return
+        key = fallback.intent(text)
+        if not key:
+            return
+        result, ok = self.run_call(agent, "open_app", {"name": key})
+        if ok:
+            done = sentence(result.text)
+            agent.history.append({"role": "assistant", "content": done})
+            self.transcript.append((agent.name, done, self.color_of(agent)))
 
     def shortcut(self, agent, text):
         """Run an exact-phrase command without the model. Returns True if it did."""

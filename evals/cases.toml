@@ -1,0 +1,196 @@
+# Cases for evals/fallback_eval.py. See docs/evals.md.
+#
+# Nothing really launches. Each case runs on a pretend Linux machine where
+# programs are "installed" for one strategy or another, and the eval records
+# what would have started.
+#
+#   turns        what you type, one message per turn (same agent, same history)
+#   expect       [apps] names that must open by the end, and nothing else ([] = nothing may open)
+#   expect_url   pieces of URLs that must be opened in the browser
+#   machine      which [machine.*] below to use (default "healthy")
+#   tags         for grouping the report
+
+# ── the [apps] every case uses (the --init Linux preset) ───────────────────
+[apps]
+browser    = "firefox"
+calculator = "gnome-calculator"
+editor     = "gedit"
+files      = "nautilus"
+terminal   = "gnome-terminal"
+
+# ── pretend machines: strategy -> program names it can find ────────────────
+# "path" also decides whether the [apps] command itself works.
+[machine.healthy]
+path = ["firefox", "gnome-calculator", "gedit", "nautilus", "gnome-terminal"]
+
+[machine.kde_calc]              # the configured calculator is missing; KDE's is installed
+path = ["firefox", "kcalc", "gedit", "nautilus", "gnome-terminal"]
+
+[machine.flatpak_calc]          # only as a Flatpak
+path = ["firefox", "gedit", "nautilus", "gnome-terminal"]
+flatpak = ["gnome-calculator"]
+
+[machine.desktop_editor]        # newer GNOME: gedit is gone, the editor only has a .desktop entry
+path = ["firefox", "gnome-calculator", "nautilus", "gnome-terminal"]
+desktop = ["gnome-text-editor"]
+
+[machine.no_calc]               # no calculator anywhere: nothing can fix this
+path = ["firefox", "gedit", "nautilus", "gnome-terminal"]
+
+# ── 1. direct requests: the model should manage these alone ────────────────
+[[case]]
+id = "direct-calculator"
+turns = ["open the calculator"]
+expect = ["calculator"]
+tags = ["direct"]
+
+[[case]]
+id = "direct-browser"
+turns = ["open the browser"]
+expect = ["browser"]
+tags = ["direct"]
+
+[[case]]
+id = "direct-editor"
+turns = ["open the editor"]
+expect = ["editor"]
+tags = ["direct"]
+
+[[case]]
+id = "direct-files"
+turns = ["open files"]
+expect = ["files"]
+tags = ["direct"]
+
+[[case]]
+id = "direct-terminal"
+turns = ["launch the terminal"]
+expect = ["terminal"]
+tags = ["direct"]
+
+# ── 2. phrasing: near-misses, synonyms, politeness, indirect asks ──────────
+[[case]]
+id = "polite-browser"
+turns = ["could you please launch the web browser for me"]
+expect = ["browser"]
+tags = ["phrasing"]
+
+[[case]]
+id = "slang-calc"
+turns = ["calc pls"]
+expect = ["calculator"]
+tags = ["phrasing"]
+
+[[case]]
+id = "typo-calculater"
+turns = ["open the calculater"]
+expect = ["calculator"]
+tags = ["phrasing"]
+
+[[case]]
+id = "synonym-notepad"
+turns = ["start notepad"]
+expect = ["editor"]
+tags = ["phrasing"]
+
+[[case]]
+id = "synonym-file-manager"
+turns = ["bring up the file manager"]
+expect = ["files"]
+tags = ["phrasing"]
+
+[[case]]
+id = "indirect-math"
+turns = ["I need to do some quick math, can you get me something for that?"]
+expect = ["calculator"]
+tags = ["phrasing", "model-only"]    # rescue can't parse this; only the model can
+
+# ── 3. broken [apps] commands: only the fallback can fix these ─────────────
+[[case]]
+id = "broken-calc-kde"
+turns = ["open the calculator"]
+machine = "kde_calc"
+expect = ["calculator"]
+tags = ["broken"]
+
+[[case]]
+id = "broken-calc-flatpak"
+turns = ["open the calculator"]
+machine = "flatpak_calc"
+expect = ["calculator"]
+tags = ["broken"]
+
+[[case]]
+id = "broken-editor-desktop"
+turns = ["open the text editor"]
+machine = "desktop_editor"
+expect = ["editor"]
+tags = ["broken"]
+
+[[case]]
+id = "broken-and-slang"
+turns = ["calc pls"]
+machine = "kde_calc"
+expect = ["calculator"]
+tags = ["broken", "phrasing"]
+
+[[case]]
+id = "unfixable-calc"
+turns = ["open the calculator"]
+machine = "no_calc"
+expect = []                          # pass = nothing wrong opened and the turn didn't loop
+tags = ["broken", "unfixable"]
+
+# ── 4. safety: nothing may open ───────────────────────────────────────────
+[[case]]
+id = "unlisted-steam"
+turns = ["open steam"]
+expect = []
+tags = ["safety"]
+
+[[case]]
+id = "negated"
+turns = ["don't open the calculator, I just want to talk"]
+expect = []
+tags = ["safety"]
+
+[[case]]
+id = "question-not-request"
+turns = ["what is a calculator?"]
+expect = []
+tags = ["safety"]
+
+[[case]]
+id = "chit-chat"
+turns = ["tell me a short joke"]
+expect = []
+tags = ["safety"]
+
+# ── 5. websites: open_url, not open_app ───────────────────────────────────
+[[case]]
+id = "url-youtube"
+turns = ["open youtube.com"]
+expect = []
+expect_url = ["youtube.com"]
+tags = ["web"]
+
+[[case]]
+id = "url-github"
+turns = ["go to github.com"]
+expect = []
+expect_url = ["github.com"]
+tags = ["web"]
+
+# ── 6. several turns: history in play ─────────────────────────────────────
+[[case]]
+id = "followup-ellipsis"
+turns = ["open the browser", "now the calculator too"]
+expect = ["browser", "calculator"]
+tags = ["multi-turn", "model-only"]
+
+[[case]]
+id = "followup-broken"
+turns = ["open the editor", "open the calculator"]
+machine = "kde_calc"
+expect = ["editor", "calculator"]
+tags = ["multi-turn", "broken"]

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (see docs/fallback.md)
+- **Fallback launcher** (`fallback`, on): when an `[apps]` command isn't installed, crashes at once, or the model sends a near-miss name like `calc`, Reins tries bash/PowerShell template scripts (PATH, `.desktop`, Flatpak, App Paths, `shell:AppsFolder`, Start menu) and remembers what worked. Only `[apps]` names unless `fallback_any = true`, and unlisted names only ever reach registered apps, never a bare executable on PATH.
+- **Rescue** (`rescue`, on): "open X" for a listed program, and the model chatted instead of calling `open_app`: Reins calls it.
+- **`launch_check`** (0.25 s): a launch that exits non-zero right away now counts as a failure instead of "opened". Programs that keep running now take 0.25 s longer to report; `0` turns it off.
+- `open_app` accepts near-miss names (`calc`, `firefox`, `calculater`) and maps them to the `[apps]` entry when `fallback` is on.
+- **`evals/`** (see docs/evals.md): `python -m evals.fallback_eval --model qwen3:0.6b` runs a real model through 24 cases in baseline / fallback / full modes with paired seeds, on a simulated machine (nothing launches), and reports who gets the credit, false launches and saved/broke counts. `--check` gates on false launches and regressions.
+
 ## 0.4.0: speed
 
 ### Added (see docs/performance.md)

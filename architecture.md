@@ -13,6 +13,8 @@ Reins is small on purpose. Each module has one job, and you can replace any of t
 | `reins/coord.py` | coordination between Reins windows | change locking or colors |
 | `reins/ui.py` | draw the chat box | build a different UI |
 | `reins/commands.py` | `/slash` commands | add a command |
+| `reins/fallback.py` | open a program another way when `open_app`'s command fails ([fallback.md](docs/fallback.md)) | add a launch strategy or app alias |
+| `reins/scripts/` | the bash / PowerShell templates `fallback.py` runs | change how a strategy finds programs |
 | `reins/shortcuts.py` | exact phrases that skip the model (opt-in) | add a shortcut phrase |
 | `reins/app.py` | main loop, tool-calling loop, CLI | change how a turn works |
 | `plugins/*.py` | optional tools | add abilities |
@@ -67,6 +69,7 @@ reins/
 │   └── 2.lock
 ├── registry.lock   held for a moment while a new window picks its number
 ├── input.lock      the mouse and keyboard
+├── fallback.json   what the fallback launcher learned worked, per app
 ├── input.owner     who holds input.lock (for the "waiting for …" message)
 └── activity.log    one line per action, from every window
 ```
@@ -89,7 +92,7 @@ reins/
 
 Other windows wait. Their status bar shows `waiting: Reins 1 (helper) is using them`. If they wait longer than `input_timeout` seconds (default 120), the tool returns an error to their model instead of hanging forever.
 
-**5. Opening programs and websites needs no lock.** Each launch is its own process and doesn't depend on focus. Only tools that call `require_input()` queue up.
+**5. Opening programs and websites needs no lock.** Each launch is its own process and doesn't depend on focus. Only tools that call `require_input()` queue up. The fallback launcher's cache (`fallback.json`) is replaced atomically, so windows can share it without a lock.
 
 **6. One shared activity log.** Every tool call is appended as one line: `time · window · agent · call → result`. Small appends are atomic on every OS, so the windows can share the file safely. Chat text is never logged.
 
