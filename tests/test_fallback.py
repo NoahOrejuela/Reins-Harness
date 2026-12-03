@@ -1,7 +1,9 @@
 """The fallback launcher. The launch tests run the real template scripts against
 fake programs put on PATH, so they cover bash on Linux/macOS and PowerShell on Windows."""
 import os
+import shutil
 import stat
+import subprocess
 import sys
 import time
 import unittest
@@ -125,6 +127,37 @@ class DecideTests(FallbackCase):
                  "open the browser and go to github": None, "open steam": None, "what time is it": None}
         for text, want in cases.items():
             self.assertEqual(fallback.intent(text), want, text)
+
+
+class ScriptContractTests(FallbackCase):
+    """Every template must exit with exactly 10 when it finds nothing. A script that
+    crashes (a typo, a missing cmdlet) exits 1 instead, which the ladder would
+    silently treat as "not found", so this is what catches broken scripts."""
+
+    def shells(self):
+        if WIN:     # both PowerShells Reins may use: pwsh 7 and Windows PowerShell 5.1
+            return [exe for exe in ("pwsh", "powershell") if shutil.which(exe)]
+        return [sh for sh in ("bash", "sh") if shutil.which(sh)]
+
+    def command(self, shell, script, arg):
+        if WIN:
+            return [shell, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                    "-File", str(script), arg]
+        return [shell, str(script), arg]
+
+    def test_every_script_says_not_found_cleanly(self):
+        folder = fallback.SCRIPTS / ("windows" if WIN else "posix")
+        scripts = sorted(p for p in folder.iterdir() if not p.name.startswith("_"))
+        self.assertGreaterEqual(len(scripts), 4)
+        shells = self.shells()
+        self.assertTrue(shells, "no shell to run the templates with")
+        for shell in shells:
+            for script in scripts:
+                arg = "zzReinsNothingMatches" if script.stem == "verify" else "zz-reins-not-installed"
+                with self.subTest(shell=shell, script=script.name):
+                    p = subprocess.run(self.command(shell, script, arg), capture_output=True, text=True,
+                                       timeout=60, stdin=subprocess.DEVNULL)
+                    self.assertEqual(p.returncode, fallback.NOT_FOUND, p.stderr[-500:])
 
 
 class LaunchTests(FallbackCase):
