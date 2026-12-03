@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- **CI** (`.github/workflows/ci.yml`): tests and ruff on Linux, macOS and Windows with Python 3.11 and 3.13, on every push to `main` and every pull request.
+
 ### Added (see docs/fallback.md)
 - **Fallback launcher** (`fallback`, on): when an `[apps]` command isn't installed, crashes at once, or the model sends a near-miss name like `calc`, Reins tries bash/PowerShell template scripts (PATH, `.desktop`, Flatpak, App Paths, `shell:AppsFolder`, Start menu) and remembers what worked. Only `[apps]` names unless `fallback_any = true`, and unlisted names only ever reach registered apps, never a bare executable on PATH.
 - **Rescue** (`rescue`, on): "open X" for a listed program, and the model chatted instead of calling `open_app`: Reins calls it.
