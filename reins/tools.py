@@ -30,6 +30,11 @@ DEFAULT_SETTINGS = {
     "confirm": False,                             # ask y/N before every tool call
     "max_tool_rounds": 4,                         # stops a small model looping on tools
     "input_timeout": 120,                         # seconds to wait for another window's mouse turn
+    # fallback launcher (see docs/fallback.md)
+    "fallback": True,                             # if an [apps] command fails, try template scripts
+    "fallback_any": False,                        # true = fallback may open programs NOT under [apps]
+    "rescue": True,                               # "open X" but the model didn't call open_app: do it
+    "launch_check": 0.25,                         # seconds to watch a launch for an instant crash; 0 = off
     # speed (see docs/performance.md)
     "warm_up": True,                              # load the model in the background at startup
     "quick_finish": True,                         # after simple actions, skip the model's "Done!" reply
@@ -137,13 +142,44 @@ def app_names():
 @tool(quick=True)
 def open_app(name: Annotated[str, "the program to open", app_names]):
     """Open a program on the user's computer."""
-    cmd = SETTINGS["apps"].get(name.strip().lower())
-    if not cmd:
-        return f"error: unknown program '{name}'. Available: {', '.join(SETTINGS['apps']) or 'none'}"
+    key = name.strip().lower()
+    if key not in SETTINGS["apps"] and SETTINGS["fallback"]:
+        # imported here, not at the top: fallback.py imports this module
+        from . import fallback
+        key = fallback.resolve(name)        # "calc", "firefox", "calculater" -> the [apps] name
+    cmd = SETTINGS["apps"].get(key)
+    err = _launch(cmd) if cmd else f"unknown program '{name}'. Available: {', '.join(SETTINGS['apps']) or 'none'}"
+    if err is None:
+        return f"opened {key if key != name.strip().lower() else name}"
+    if SETTINGS["fallback"]:
+        from . import fallback
+        # The [apps] program just failed by that exact name on PATH; don't run it again.
+        res = fallback.launch(key, skip={("path", fallback.program_of(cmd))} if cmd else ())
+        if res.ok:
+            return res.message()
+        err += f"; {res.message()}"
+    return f"error: {err}"
+
+
+def _launch(cmd):
+    """Start an [apps] command. Returns None if it started, else what went wrong."""
     quiet = subprocess.DEVNULL
-    subprocess.Popen(shlex.split(cmd, posix=os.name != "nt"), stdin=quiet, stdout=quiet,
-                     stderr=quiet, start_new_session=True)
-    return f"opened {name}"
+    try:
+        proc = subprocess.Popen(shlex.split(cmd, posix=os.name != "nt"), stdin=quiet, stdout=quiet,
+                                stderr=quiet, start_new_session=True)
+    except (OSError, ValueError) as e:      # not installed, bad quoting, ...
+        return f"can't run '{cmd}': {getattr(e, 'strerror', None) or e}"
+    # A program that isn't really there often "starts" and dies at once (a wrapper
+    # script, `flatpak run` of a removed app). Watch briefly for that. Launchers that
+    # hand off and exit 0 (gtk single-instance apps, `open -a`) still count as opened.
+    if wait := SETTINGS["launch_check"]:
+        try:
+            code = proc.wait(timeout=wait)
+        except subprocess.TimeoutExpired:
+            return None
+        if isinstance(code, int) and code != 0:
+            return f"'{cmd}' exited right away (code {code})"
+    return None
 
 
 @tool(quick=True)

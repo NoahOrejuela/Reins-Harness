@@ -29,7 +29,7 @@ reins = "reins.app:main"
 packages = ["reins"]
 
 [tool.setuptools.package-data]
-reins = ["default_config.toml"]
+reins = ["default_config.toml", "scripts/posix/*.sh", "scripts/windows/*.ps1"]
 
 [tool.setuptools.dynamic]
 version = { attr = "reins.__version__" }

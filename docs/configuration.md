@@ -29,6 +29,10 @@ The speed settings are explained in [performance.md](performance.md).
 | `max_tool_rounds` | `4` | Stop a turn after this many tool rounds in a row |
 | `input_timeout` | `120` | Seconds to wait while another window holds the mouse |
 | `search_url` | DuckDuckGo | `{}` is replaced with the search terms |
+| `fallback` | `true` | If an `[apps]` command fails, try template scripts ([fallback.md](fallback.md)) |
+| `fallback_any` | `false` | Let the fallback open programs that aren't under `[apps]` |
+| `rescue` | `true` | You said "open X" (X under `[apps]`) and the model didn't: open it anyway |
+| `launch_check` | `0.25` | Seconds to watch a launch for an instant crash. Programs that keep running wait this long; `0` = off |
 
 Plugins read their own sub-table. For example, the desktop plugin reads `[tools.desktop]`:
 
@@ -50,6 +54,8 @@ calculator = "gnome-calculator"
 ```
 
 The model is given these names as a fixed list of choices, and anything else is refused. Short, obvious names work best with small models.
+
+If a command here isn't installed or crashes at once, the [fallback launcher](fallback.md) looks for the same program another way (or an alternative, like `kcalc` for `calculator`). It never opens a name that isn't listed unless you set `fallback_any = true`.
 
 ## `[defaults]` and `[agents.<name>]`
 
