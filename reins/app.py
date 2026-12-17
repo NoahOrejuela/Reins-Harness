@@ -13,7 +13,7 @@ from .backend import stream_chat, text_calls, warm_up
 from .commands import COMMANDS
 from .config import ConfigError, find_config, init_config, load_config
 from .coord import CONTEXT, INPUT, Instance, ansi, log_event
-from .tools import QUICK, SETTINGS, TOOLS, ToolResult, run_tool
+from .tools import NOT_LISTED, QUICK, SETTINGS, TOOLS, ToolResult, run_tool
 from .ui import Box
 
 READY = "/help for commands"
@@ -194,6 +194,7 @@ class App:
                     break
                 images, outcomes = [], []
                 for i, c in enumerate(calls):
+                    self.resolve_other(c, text)
                     message, imgs, ok, result_text = self.call_tool(agent, c, i)
                     agent.history.append(message)
                     images += imgs
@@ -228,6 +229,19 @@ class App:
         finally:
             INPUT.release()                     # the mouse is free for other windows again
             self.instance.update(status="idle")
+
+    @staticmethod
+    def resolve_other(call, text):
+        """The model picked "other" (not in the list), but the user's words name a listed
+        program another way ("start notepad" -> editor). Open that one instead."""
+        if call["name"] != "open_app" or not SETTINGS["rescue"]:
+            return
+        try:
+            name = json.loads(call["args"] or "{}").get("name")
+        except (json.JSONDecodeError, AttributeError):
+            return
+        if name == NOT_LISTED and (key := fallback.intent(text)):
+            call["args"] = json.dumps({"name": key})
 
     def rescue(self, agent, text):
         """The user plainly asked to open a listed program and the model never called

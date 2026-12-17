@@ -35,6 +35,15 @@ class QuirkTests(AppHarness, ReinsTestCase):
         self.assertIn("isn't set up", app.agent.history[-2]["content"])     # the tool result
         self.assertEqual(app.agent.history[-1]["content"], "Sorry, Steam isn't set up.")
 
+    def test_other_for_a_synonym_of_a_listed_program_opens_it(self):
+        app = self.make_app(lambda body: call(("open_app", {"name": "other"})), extra="")
+        tools.SETTINGS["apps"]["editor"] = "gedit"
+        popen = self.popen()
+        with self.quiet():
+            app.ask(app.agent, "start notepad")
+        self.assertEqual(popen.call_args[0][0], ["gedit"])
+        self.assertEqual(app.agent.history[-1]["content"], "Opened editor.")
+
     def test_other_is_offered_in_the_schema_and_rescue_ignores_it(self):
         from reins import fallback
         tools.SETTINGS["apps"] = {"browser": "firefox"}
