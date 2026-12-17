@@ -324,12 +324,34 @@ def main(argv=None):
     p.add_argument("--agent", help="agent to start with")
     p.add_argument("--color", help="this window's color: cyan, magenta, yellow, green, blue or red")
     p.add_argument("--init", action="store_true", help="write a starter agents.toml here and exit")
+    p.add_argument("--unattended", metavar="TASK", help="experimental: work on TASK with nobody to answer, then exit")
+    p.add_argument("--max-steps", type=int, help="step limit for --unattended (default: max_steps)")
+    p.add_argument("--runs", nargs="*", metavar="ARG",
+                   help="unattended run logs: list, or show ID, pin ID, unpin ID")
+    p.add_argument("--full", action="store_true", help="with --runs show: print every prompt sent")
     p.add_argument("--version", action="version", version=f"reins {__version__}")
     args = p.parse_args(argv)
     try:
         if args.init:
             print(f"wrote {init_config()} - edit [apps] to match your programs, then run: reins")
             return
+        if args.runs is not None:              # reading logs needs settings, not a window
+            from . import unattended
+            try:
+                load_config(find_config(args.config))
+            except ConfigError:
+                pass                            # no config: the defaults are fine for reading
+            print(unattended.runs_command(args.runs + (["--full"] if args.full else [])))
+            return
+        if args.unattended:
+            from . import unattended
+            app = App(find_config(args.config), args.agent, args.color)
+            try:
+                if args.max_steps:
+                    SETTINGS["max_steps"] = args.max_steps
+                sys.exit(unattended.start(app, args.unattended))
+            finally:
+                app.instance.close()
         App(find_config(args.config), args.agent, args.color).run()
     except ConfigError as e:
         sys.exit(f"reins: {e}")

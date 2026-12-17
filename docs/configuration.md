@@ -33,6 +33,10 @@ The speed settings are explained in [performance.md](performance.md).
 | `fallback_any` | `false` | Let the fallback open programs that aren't under `[apps]` |
 | `rescue` | `true` | You said "open X" (X under `[apps]`) and the model didn't: open it anyway |
 | `launch_check` | `0.25` | Seconds to watch a launch for an instant crash. Programs that keep running wait this long; `0` = off |
+| `max_steps` | `30` | Unattended mode (experimental): steps before a run stops ([unattended.md](unattended.md)) |
+| `context_steps` | `3` | Unattended mode: past steps sent in full; older ones only live in the memory block |
+| `unattended_timeout` | `900` | Unattended mode: seconds before a run stops |
+| `keep_runs` | `5` | Unattended mode: run logs kept, plus pinned ones |
 
 Plugins read their own sub-table. For example, the desktop plugin reads `[tools.desktop]`:
 

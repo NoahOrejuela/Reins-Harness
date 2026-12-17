@@ -35,6 +35,11 @@ DEFAULT_SETTINGS = {
     "fallback_any": False,                        # true = fallback may open programs NOT under [apps]
     "rescue": True,                               # "open X" but the model didn't call open_app: do it
     "launch_check": 0.25,                         # seconds to watch a launch for an instant crash; 0 = off
+    # unattended mode (experimental, see docs/unattended.md)
+    "max_steps": 30,                              # steps before an unattended run stops
+    "context_steps": 3,                           # past steps sent in full; older ones live in MEM only
+    "unattended_timeout": 900,                    # seconds before an unattended run stops
+    "keep_runs": 5,                               # run logs kept (plus pinned ones); older are deleted
     # speed (see docs/performance.md)
     "warm_up": True,                              # load the model in the background at startup
     "quick_finish": True,                         # after simple actions, skip the model's "Done!" reply

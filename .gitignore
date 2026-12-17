@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+evals/results/*
+!evals/results/.gitignore

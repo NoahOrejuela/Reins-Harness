@@ -29,10 +29,15 @@ def _body(agent, messages, tool_names, **overrides):
     return body
 
 
-def stream_chat(agent, tool_names):
-    """Stream one reply from an OpenAI-compatible /chat/completions endpoint."""
+def stream_chat(agent, tool_names, messages=None, extra_tools=()):
+    """Stream one reply from an OpenAI-compatible /chat/completions endpoint.
+    messages: send these instead of the agent's history (unattended mode builds its own).
+    extra_tools: more schemas, for tools that aren't in the registry (unattended's note/done)."""
     calls, reasoning = {}, ""
-    with _post(agent, _body(agent, agent.messages(), tool_names, stream=True), stream=True) as resp:
+    body = _body(agent, agent.messages() if messages is None else messages, tool_names, stream=True)
+    if extra_tools:
+        body["tools"] = body.get("tools", []) + list(extra_tools)
+    with _post(agent, body, stream=True) as resp:
         for raw in resp:
             line = raw.decode("utf-8", "replace").strip()
             if not line.startswith("data:"):

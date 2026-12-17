@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Experimental (see docs/unattended.md)
+- **Unattended mode:** `reins --unattended "task"` works with nobody to answer. Each step sends the system prompt, a compact memory block (the model's `note()`s and one line per past action) and only the last `context_steps` steps, so tasks can outrun a small context window. Stops on `done`/`give_up`, stalls, loops, `max_steps` or `unattended_timeout`; refuses to start with `confirm = true`.
+- **Run logs:** every unattended run writes the exact prompts, replies, tool results and memory per step to `runs/` in the state folder. Only the newest `keep_runs` (5) are kept, plus pinned ones. `reins --runs`, `--runs show ID [--full]`, `--runs pin ID`.
+
 ### Added
 - **CI** (`.github/workflows/ci.yml`): tests and ruff on Linux, macOS and Windows with Python 3.11 and 3.13, on every push to `main` and every pull request.
 
