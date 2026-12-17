@@ -209,9 +209,11 @@ def decide(name, skip=()):
     won = _cache().get(key, {})               # learned order: last winner first
     for attr, value in (("strategies", won.get("strategy")), ("candidates", won.get("candidate"))):
         items = getattr(plan, attr)
-        if value in items:
-            items.remove(value)
-            items.insert(0, value)
+        # case-insensitive, like the de-duplication above ("calculator" vs "Calculator")
+        hit = next((x for x in items if value and x.lower() == value.lower()), None)
+        if hit:
+            items.remove(hit)
+            items.insert(0, hit)
     return plan
 
 

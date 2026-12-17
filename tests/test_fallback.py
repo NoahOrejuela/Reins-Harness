@@ -112,10 +112,13 @@ class DecideTests(FallbackCase):
 
     def test_last_winner_goes_first(self):
         tools.SETTINGS["apps"] = {"calculator": "gnome-calculator"}
-        ladder = fallback.STRATEGIES[fallback._os()]
-        fallback._remember("calculator", ladder[-1], "kcalc")
-        plan = fallback.decide("calculator")
-        self.assertEqual((plan.strategies[0], plan.candidates[0]), (ladder[-1], "kcalc"))
+        for os_name in ("linux", "mac", "win"):           # each OS has its own ladder and aliases
+            with self.subTest(os=os_name), mock.patch.object(fallback, "_os", lambda o=os_name: o):
+                ladder = fallback.STRATEGIES[os_name]
+                fallback._remember("calculator", ladder[-1], "calculator")
+                plan = fallback.decide("calculator")
+                self.assertEqual(plan.strategies[0], ladder[-1])
+                self.assertEqual(plan.candidates[0].lower(), "calculator")
 
     def test_intent(self):
         tools.SETTINGS["apps"] = {"calculator": "calc", "browser": "firefox"}
