@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+- **CI** (`.github/workflows/ci.yml`): tests and ruff on Linux, macOS and Windows with Python 3.11 and 3.13, on every push to `main` and every pull request.
+
+### Fixed (found by running real Qwen3 models through the evals)
+- `open_app` offers `"other"`: asked for an unlisted program (steam, vlc), models picked the closest listed one and opened it. `"other"` opens nothing and tells the model to say so; if the message names a listed program another way ("start notepad"), that one opens.
+- Tool calls that llama.cpp returns in `reasoning_content` (Qwen3 writing the call inside `<think>`) were dropped; they're now used.
+- Quick finish no longer ends the turn after the first simple action when the message asks for more ("open the browser and go to github.com").
+
 ### Added (see docs/fallback.md)
 - **Fallback launcher** (`fallback`, on): when an `[apps]` command isn't installed, crashes at once, or the model sends a near-miss name like `calc`, Reins tries bash/PowerShell template scripts (PATH, `.desktop`, Flatpak, App Paths, `shell:AppsFolder`, Start menu) and remembers what worked. Only `[apps]` names unless `fallback_any = true`, and unlisted names only ever reach registered apps, never a bare executable on PATH.
 - **Rescue** (`rescue`, on): "open X" for a listed program, and the model chatted instead of calling `open_app`: Reins calls it.

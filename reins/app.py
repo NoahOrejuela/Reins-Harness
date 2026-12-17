@@ -2,6 +2,7 @@
 import argparse
 import base64
 import json
+import re
 import sys
 import threading
 import time
@@ -12,10 +13,14 @@ from .backend import stream_chat, text_calls, warm_up
 from .commands import COMMANDS
 from .config import ConfigError, find_config, init_config, load_config
 from .coord import CONTEXT, INPUT, Instance, ansi, log_event
-from .tools import QUICK, SETTINGS, TOOLS, ToolResult, run_tool
+from .tools import NOT_LISTED, QUICK, SETTINGS, TOOLS, ToolResult, run_tool
 from .ui import Box
 
 READY = "/help for commands"
+# A message that asks for more than one thing. Quick finish would end the turn after
+# the first simple action ("open the browser" of "open the browser and go to github"),
+# so for these the model gets its next call to do the rest.
+MULTI = re.compile(r"\b(and|then|after that|afterwards|also|plus)\b|;", re.I)
 
 
 def sentence(text):
@@ -189,6 +194,7 @@ class App:
                     break
                 images, outcomes = [], []
                 for i, c in enumerate(calls):
+                    self.resolve_other(c, text)
                     message, imgs, ok, result_text = self.call_tool(agent, c, i)
                     agent.history.append(message)
                     images += imgs
@@ -196,7 +202,7 @@ class App:
                     tried_open = tried_open or c["name"] == "open_app"
                 if images:
                     self.attach_images(agent, images)
-                if SETTINGS["quick_finish"] and all(quick for quick, _ in outcomes):
+                if SETTINGS["quick_finish"] and not MULTI.search(text) and all(q for q, _ in outcomes):
                     # Simple actions that worked: the results ARE the answer, so
                     # skip a whole model call that would only say "Done!".
                     done = " ".join(sentence(t) for _, t in outcomes)
@@ -223,6 +229,19 @@ class App:
         finally:
             INPUT.release()                     # the mouse is free for other windows again
             self.instance.update(status="idle")
+
+    @staticmethod
+    def resolve_other(call, text):
+        """The model picked "other" (not in the list), but the user's words name a listed
+        program another way ("start notepad" -> editor). Open that one instead."""
+        if call["name"] != "open_app" or not SETTINGS["rescue"]:
+            return
+        try:
+            name = json.loads(call["args"] or "{}").get("name")
+        except (json.JSONDecodeError, AttributeError):
+            return
+        if name == NOT_LISTED and (key := fallback.intent(text)):
+            call["args"] = json.dumps({"name": key})
 
     def rescue(self, agent, text):
         """The user plainly asked to open a listed program and the model never called

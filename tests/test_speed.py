@@ -1,4 +1,5 @@
 """The speed features: quick finish, warm-up, history cap, shortcuts, timing."""
+import itertools
 from unittest import mock
 
 from helpers import AppHarness, FakeModel, ReinsTestCase, tool_then_answer
@@ -139,7 +140,10 @@ class SpeedTests(AppHarness, ReinsTestCase):
     # ── timing readout ───────────────────────────────────────────────────────
     def test_speed_timing_in_status_bar(self):
         app = self.make_app(lambda body: [{"content": w} for w in ["Hel", "lo", " the", "re"]])
-        with self.quiet():
+        # A clock that ticks 50 ms per reading: Windows' clock is too coarse (~15 ms) to
+        # see a fake server's instant stream, and then no tok/s can be measured.
+        ticks = itertools.count()
+        with self.quiet(), mock.patch("reins.app.time.monotonic", lambda: next(ticks) * 0.05):
             app.handle("hi")
         self.assertRegex(app.status, r"^\d+\.\ds · first token \d+\.\ds · ~\d+ tok/s$")
         app2 = self.make_app(lambda body: [{"content": "x"}], reins="warm_up = false\nshow_timing = false")
