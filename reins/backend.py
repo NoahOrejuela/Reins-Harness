@@ -31,7 +31,7 @@ def _body(agent, messages, tool_names, **overrides):
 
 def stream_chat(agent, tool_names):
     """Stream one reply from an OpenAI-compatible /chat/completions endpoint."""
-    calls = {}
+    calls, reasoning = {}, ""
     with _post(agent, _body(agent, agent.messages(), tool_names, stream=True), stream=True) as resp:
         for raw in resp:
             line = raw.decode("utf-8", "replace").strip()
@@ -44,6 +44,7 @@ def stream_chat(agent, tool_names):
             if chunk := delta.get("content"):
                 yield "text", chunk
             elif delta:
+                reasoning += delta.get("reasoning_content") or ""
                 yield "tick", None
             for tc in delta.get("tool_calls") or []:   # arrives in pieces; stitch by index
                 slot = calls.setdefault(tc.get("index", len(calls)), {"id": "", "name": "", "args": ""})
@@ -52,7 +53,9 @@ def stream_chat(agent, tool_names):
                 slot["name"] += fn.get("name") or ""
                 args = fn.get("arguments") or ""
                 slot["args"] += args if isinstance(args, str) else json.dumps(args)
-    yield "done", list(calls.values())
+    # llama.cpp moves anything inside <think> to reasoning_content. Qwen3 sometimes
+    # writes its tool call there, even with /no_think; without this it is lost.
+    yield "done", list(calls.values()) or text_calls(reasoning)
 
 
 def warm_up(agent, tool_names):

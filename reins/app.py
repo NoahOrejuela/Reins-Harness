@@ -2,6 +2,7 @@
 import argparse
 import base64
 import json
+import re
 import sys
 import threading
 import time
@@ -16,6 +17,10 @@ from .tools import QUICK, SETTINGS, TOOLS, ToolResult, run_tool
 from .ui import Box
 
 READY = "/help for commands"
+# A message that asks for more than one thing. Quick finish would end the turn after
+# the first simple action ("open the browser" of "open the browser and go to github"),
+# so for these the model gets its next call to do the rest.
+MULTI = re.compile(r"\b(and|then|after that|afterwards|also|plus)\b|;", re.I)
 
 
 def sentence(text):
@@ -196,7 +201,7 @@ class App:
                     tried_open = tried_open or c["name"] == "open_app"
                 if images:
                     self.attach_images(agent, images)
-                if SETTINGS["quick_finish"] and all(quick for quick, _ in outcomes):
+                if SETTINGS["quick_finish"] and not MULTI.search(text) and all(q for q, _ in outcomes):
                     # Simple actions that worked: the results ARE the answer, so
                     # skip a whole model call that would only say "Done!".
                     done = " ".join(sentence(t) for _, t in outcomes)

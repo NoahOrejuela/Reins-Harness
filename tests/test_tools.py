@@ -23,7 +23,7 @@ class ToolTests(ReinsTestCase):
     def test_open_app_enum_comes_from_config(self):
         tools.SETTINGS["apps"] = {"browser": "firefox", "calculator": "calc"}
         props = tools.schema(tools.open_app)["function"]["parameters"]["properties"]
-        self.assertEqual(props["name"]["enum"], ["browser", "calculator"])
+        self.assertEqual(props["name"]["enum"], ["browser", "calculator", "other"])
 
     def test_open_app_only_runs_listed_programs(self):
         tools.SETTINGS["apps"] = {"browser": "firefox --new-window"}

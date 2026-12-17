@@ -134,15 +134,23 @@ def run_tool(name, args):
 
 
 # ── built-in tools ──────────────────────────────────────────────────────────
+NOT_LISTED = "other"
+
+
 def app_names():
-    """The model may only pick program names listed under [apps] in the config."""
-    return {"enum": sorted(SETTINGS["apps"])}
+    """The model may only pick program names listed under [apps] in the config, or
+    "other". Without a way to say "not in the list", small models asked for an unlisted
+    program (steam, vlc) pick the closest listed one and open the wrong thing."""
+    return {"enum": sorted(SETTINGS["apps"]) + [NOT_LISTED]}
 
 
 @tool(quick=True)
 def open_app(name: Annotated[str, "the program to open", app_names]):
-    """Open a program on the user's computer."""
+    """Open a program on the user's computer. Use "other" if they ask for one not in the list."""
     key = name.strip().lower()
+    if key == NOT_LISTED and NOT_LISTED not in SETTINGS["apps"]:
+        return (f"error: that program isn't set up. Tell the user it can't be opened; "
+                f"available: {', '.join(SETTINGS['apps']) or 'none'}")
     if key not in SETTINGS["apps"] and SETTINGS["fallback"]:
         # imported here, not at the top: fallback.py imports this module
         from . import fallback
