@@ -113,9 +113,10 @@ class DecideTests(FallbackCase):
     def test_last_winner_goes_first(self):
         tools.SETTINGS["apps"] = {"calculator": "gnome-calculator"}
         ladder = fallback.STRATEGIES[fallback._os()]
-        fallback._remember("calculator", ladder[-1], "kcalc")
+        # "calculator" itself is a candidate on every OS ("kcalc" is only one on Linux)
+        fallback._remember("calculator", ladder[-1], "calculator")
         plan = fallback.decide("calculator")
-        self.assertEqual((plan.strategies[0], plan.candidates[0]), (ladder[-1], "kcalc"))
+        self.assertEqual((plan.strategies[0], plan.candidates[0]), (ladder[-1], "calculator"))
 
     def test_intent(self):
         tools.SETTINGS["apps"] = {"calculator": "calc", "browser": "firefox"}
